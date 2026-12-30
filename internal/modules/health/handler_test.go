@@ -12,8 +12,10 @@ func TestHealthEndpoints(t *testing.T) {
 		call func(*Handler, http.ResponseWriter, *http.Request)
 		want string
 	}{
-		{name: "liveness", call: (*Handler).Liveness, want: "`status`"},
-		{name: "readiness", call: (*Handler).Readiness, want: "`status`"},
+		{name: "liveness", call: (*Handler).Liveness, want: "{"status":"alive"}
+"},
+		{name: "readiness", call: (*Handler).Readiness, want: "{"status":"bootstrap-ready"}
+"},
 	}
 
 	for _, tt := range tests {
@@ -30,8 +32,8 @@ func TestHealthEndpoints(t *testing.T) {
 			if got := recorder.Header().Get("Content-Type"); got != "application/json" {
 				t.Fatalf("Content-Type = %q, want application/json", got)
 			}
-			if recorder.Body.Len() == 0 {
-				t.Fatal("response body is empty")
+			if got := recorder.Body.String(); got != tt.want {
+				t.Fatalf("body = %q, want %q", got, tt.want)
 			}
 		})
 	}

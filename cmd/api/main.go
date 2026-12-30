@@ -8,8 +8,6 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
-	"time"
-
 	"github.com/momkencom/y-nhie/internal/modules/health"
 	"github.com/momkencom/y-nhie/internal/platform/config"
 	"github.com/momkencom/y-nhie/internal/platform/httpserver"
@@ -76,4 +74,3 @@ func main() {
 	logger.Info("HTTP server stopped")
 }
 
-var _ = time.Second

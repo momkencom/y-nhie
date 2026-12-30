@@ -2,6 +2,7 @@ package registry
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"io"
@@ -18,15 +19,35 @@ type store interface {
 	ListFacilities(context.Context, string, int, int) ([]Facility, error)
 }
 
-type Handler struct { store store }
+type Handler struct {
+	store store
+	token string
+}
 
-func NewHandler(repository store) *Handler { return &Handler{store: repository} }
+func NewHandler(repository store, token string) *Handler { return &Handler{store: repository, token: token} }
 
 func (h *Handler) Register(mux *http.ServeMux) {
-	mux.HandleFunc("GET /organizations", h.listOrganizations)
-	mux.HandleFunc("POST /organizations", h.createOrganization)
-	mux.HandleFunc("GET /organizations/{organizationID}/facilities", h.listFacilities)
-	mux.HandleFunc("POST /organizations/{organizationID}/facilities", h.createFacility)
+	mux.Handle("GET /organizations", h.authorize(http.HandlerFunc(h.listOrganizations)))
+	mux.Handle("POST /organizations", h.authorize(http.HandlerFunc(h.createOrganization)))
+	mux.Handle("GET /organizations/{organizationID}/facilities", h.authorize(http.HandlerFunc(h.listFacilities)))
+	mux.Handle("POST /organizations/{organizationID}/facilities", h.authorize(http.HandlerFunc(h.createFacility)))
+}
+
+func (h *Handler) authorize(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if h.token == "" {
+			writeError(w, http.StatusServiceUnavailable, "registry API authentication is not configured")
+			return
+		}
+		provided := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if provided == r.Header.Get("Authorization") || len(provided) != len(h.token) ||
+			subtle.ConstantTimeCompare([]byte(provided), []byte(h.token)) != 1 {
+			w.Header().Set("WWW-Authenticate", "Bearer")
+			writeError(w, http.StatusUnauthorized, "authentication required")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (h *Handler) listOrganizations(w http.ResponseWriter, r *http.Request) {
@@ -35,7 +56,6 @@ func (h *Handler) listOrganizations(w http.ResponseWriter, r *http.Request) {
 	if err != nil { writeError(w, http.StatusInternalServerError, "registry query failed"); return }
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "limit": limit, "offset": offset})
 }
-
 func (h *Handler) createOrganization(w http.ResponseWriter, r *http.Request) {
 	var input Organization
 	if err := decodeJSON(w, r, &input); err != nil { writeError(w, http.StatusBadRequest, err.Error()); return }
@@ -45,14 +65,12 @@ func (h *Handler) createOrganization(w http.ResponseWriter, r *http.Request) {
 	if err != nil { writeError(w, http.StatusInternalServerError, "organization could not be created"); return }
 	writeJSON(w, http.StatusCreated, item)
 }
-
 func (h *Handler) listFacilities(w http.ResponseWriter, r *http.Request) {
 	limit, offset := pagination(r)
 	items, err := h.store.ListFacilities(r.Context(), r.PathValue("organizationID"), limit, offset)
 	if err != nil { writeError(w, http.StatusInternalServerError, "registry query failed"); return }
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "limit": limit, "offset": offset})
 }
-
 func (h *Handler) createFacility(w http.ResponseWriter, r *http.Request) {
 	var input Facility
 	if err := decodeJSON(w, r, &input); err != nil { writeError(w, http.StatusBadRequest, err.Error()); return }
@@ -72,7 +90,6 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 	if err := decoder.Decode(&extra); !errors.Is(err, io.EOF) { return errors.New("request body must contain exactly one JSON value") }
 	return nil
 }
-
 func pagination(r *http.Request) (int, int) {
 	limit, err := strconv.Atoi(r.URL.Query().Get("limit"))
 	if err != nil || limit < 1 { limit = 50 }
@@ -81,7 +98,6 @@ func pagination(r *http.Request) (int, int) {
 	if err != nil || offset < 0 { offset = 0 }
 	return limit, offset
 }
-
 func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)

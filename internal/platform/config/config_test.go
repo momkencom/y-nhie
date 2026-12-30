@@ -1,37 +1,38 @@
 package config
 
 import (
+	"os"
 	"testing"
 	"time"
 )
 
 func TestLoadDefaults(t *testing.T) {
-	t.Setenv("APP_ENV", "")
-	t.Setenv("HTTP_ADDR", "")
-	t.Setenv("HTTP_READ_TIMEOUT", "")
-	t.Setenv("HTTP_READ_HEADER_TIMEOUT", "")
-	t.Setenv("HTTP_WRITE_TIMEOUT", "")
-	t.Setenv("HTTP_IDLE_TIMEOUT", "")
-	t.Setenv("HTTP_SHUTDOWN_TIMEOUT", "")
-	t.Setenv("LOG_LEVEL", "")
-
-	// Empty values are explicit values, so use a clean test environment by
-	// setting only variables whose values are validated by the loader.
-	t.Setenv("APP_ENV", "test")
-	t.Setenv("HTTP_ADDR", ":8080")
-	t.Setenv("HTTP_READ_TIMEOUT", "5s")
-	t.Setenv("HTTP_READ_HEADER_TIMEOUT", "5s")
-	t.Setenv("HTTP_WRITE_TIMEOUT", "15s")
-	t.Setenv("HTTP_IDLE_TIMEOUT", "60s")
-	t.Setenv("HTTP_SHUTDOWN_TIMEOUT", "10s")
-	t.Setenv("LOG_LEVEL", "info")
+	keys := []string{
+		"APP_ENV",
+		"HTTP_ADDR",
+		"HTTP_READ_TIMEOUT",
+		"HTTP_READ_HEADER_TIMEOUT",
+		"HTTP_WRITE_TIMEOUT",
+		"HTTP_IDLE_TIMEOUT",
+		"HTTP_SHUTDOWN_TIMEOUT",
+		"LOG_LEVEL",
+	}
+	for _, key := range keys {
+		t.Setenv(key, "temporary")
+		if err := os.Unsetenv(key); err != nil {
+			t.Fatalf("unset %s: %v", key, err)
+		}
+	}
 
 	cfg, err := Load()
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	if cfg.Environment != "test" {
-		t.Fatalf("Environment = %q, want test", cfg.Environment)
+	if cfg.Environment != "development" {
+		t.Fatalf("Environment = %q, want development", cfg.Environment)
+	}
+	if cfg.HTTPAddr != ":8080" {
+		t.Fatalf("HTTPAddr = %q, want :8080", cfg.HTTPAddr)
 	}
 	if cfg.ReadTimeout != 5*time.Second {
 		t.Fatalf("ReadTimeout = %s, want 5s", cfg.ReadTimeout)

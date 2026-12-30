@@ -3,6 +3,7 @@ package registry
 import (
 	"context"
 	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -15,6 +16,7 @@ import (
 type store interface {
 	CreateOrganization(context.Context, Organization) (Organization, error)
 	ListOrganizations(context.Context, int, int) ([]Organization, error)
+	GetOrganization(context.Context, string) (Organization, error)
 	CreateFacility(context.Context, string, Facility) (Facility, error)
 	ListFacilities(context.Context, string, int, int) ([]Facility, error)
 }
@@ -82,8 +84,21 @@ func (h *Handler) createOrganization(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) listFacilities(w http.ResponseWriter, r *http.Request) {
+	organizationID := r.PathValue("organizationID")
+	if !validUUID(organizationID) {
+		writeError(w, http.StatusBadRequest, "organizationID must be a UUID")
+		return
+	}
+	if _, err := h.store.GetOrganization(r.Context(), organizationID); err != nil {
+		if errors.Is(err, ErrNotFound) {
+			writeError(w, http.StatusNotFound, "organization not found")
+		} else {
+			writeError(w, http.StatusInternalServerError, "registry query failed")
+		}
+		return
+	}
 	limit, offset := pagination(r)
-	items, err := h.store.ListFacilities(r.Context(), r.PathValue("organizationID"), limit, offset)
+	items, err := h.store.ListFacilities(r.Context(), organizationID, limit, offset)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "registry query failed")
 		return
@@ -92,6 +107,19 @@ func (h *Handler) listFacilities(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) createFacility(w http.ResponseWriter, r *http.Request) {
+	organizationID := r.PathValue("organizationID")
+	if !validUUID(organizationID) {
+		writeError(w, http.StatusBadRequest, "organizationID must be a UUID")
+		return
+	}
+	if _, err := h.store.GetOrganization(r.Context(), organizationID); err != nil {
+		if errors.Is(err, ErrNotFound) {
+			writeError(w, http.StatusNotFound, "organization not found")
+		} else {
+			writeError(w, http.StatusInternalServerError, "registry query failed")
+		}
+		return
+	}
 	var input Facility
 	if err := decodeJSON(w, r, &input); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -102,12 +130,24 @@ func (h *Handler) createFacility(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
-	item, err := h.store.CreateFacility(r.Context(), r.PathValue("organizationID"), input)
+	item, err := h.store.CreateFacility(r.Context(), organizationID, input)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "facility could not be created")
 		return
 	}
 	writeJSON(w, http.StatusCreated, item)
+}
+
+func validUUID(value string) bool {
+	if len(value) != 36 || value[8] != '-' || value[13] != '-' || value[18] != '-' || value[23] != '-' {
+		return false
+	}
+	compact := strings.ReplaceAll(value, "-", "")
+	if len(compact) != 32 {
+		return false
+	}
+	_, err := hex.DecodeString(compact)
+	return err == nil
 }
 
 func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {

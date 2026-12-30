@@ -9,12 +9,14 @@ import (
 	"time"
 
 	"github.com/momkencom/y-nhie/internal/modules/health"
+	"github.com/momkencom/y-nhie/internal/modules/registry"
 )
 
-func NewRouter(healthHandler *health.Handler) http.Handler {
+func NewRouter(healthHandler *health.Handler, registryHandler *registry.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthHandler.Liveness)
 	mux.HandleFunc("GET /readyz", healthHandler.Readiness)
+	registryHandler.Register(mux)
 	return requestID(recoverPanic(mux))
 }
 
@@ -34,10 +36,8 @@ func validRequestID(id string) bool {
 		return false
 	}
 	for _, char := range id {
-		if !(char >= 'a' && char <= 'z') &&
-			!(char >= 'A' && char <= 'Z') &&
-			!(char >= '0' && char <= '9') &&
-			char != '-' && char != '_' && char != '.' {
+		if !(char >= 'a' && char <= 'z') && !(char >= 'A' && char <= 'Z') &&
+			!(char >= '0' && char <= '9') && char != '-' && char != '_' && char != '.' {
 			return false
 		}
 	}
@@ -47,7 +47,7 @@ func validRequestID(id string) bool {
 func recoverPanic(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
-			if recovered := recover(); recovered != nil {
+			if recover() != nil {
 				slog.ErrorContext(r.Context(), "HTTP handler panic")
 				http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 			}

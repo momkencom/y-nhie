@@ -43,14 +43,30 @@ Requirements: Go 1.27+, Docker Compose.
 cp .env.example .env
 set -a && . ./.env && set +a
 docker compose up -d postgres
+make migrate-up
 go test ./...
 go vet ./...
 go run ./cmd/api
 ```
 
-The API listens on `:8080` by default. The initial endpoints are:
-- `GET /healthz` — process liveness.
-- `GET /readyz` — bootstrap readiness only; it does **not** assert database, FHIR, or institutional integration readiness.
+Set a unique local `REGISTRY_API_TOKEN` before calling registry endpoints. The example file intentionally leaves this value empty. The current bearer-token gate is a temporary bootstrap control, not the final national IAM/OIDC authorization model.
+
+The API listens on `:8080` by default:
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/healthz` | Process liveness |
+| GET | `/readyz` | PostgreSQL connectivity readiness |
+| GET | `/organizations` | List organizations; supports `limit` and `offset` |
+| POST | `/organizations` | Create an organization |
+| GET | `/organizations/{organizationID}/facilities` | List facilities |
+| POST | `/organizations/{organizationID}/facilities` | Create a facility |
+
+Registry routes require `Authorization: Bearer <REGISTRY_API_TOKEN>`. They return 503 until a token is configured. This bootstrap API is not yet suitable for public or clinical-data use.
+
+## Database migration notes
+
+The registry migration creates organization and facility records with restrictive foreign keys, active-state flags, check constraints, and indexes for active-name lookup. The down migration drops these tables and is destructive; use it only in disposable development databases. Production rollback requires a reviewed backup/restore plan rather than blindly applying the down migration.
 
 ## Engineering standards
 

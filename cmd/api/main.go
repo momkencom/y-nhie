@@ -74,4 +74,3 @@ func main() {
 	}
 	logger.Info("HTTP server stopped")
 }
-

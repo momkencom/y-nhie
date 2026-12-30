@@ -1,0 +1,19 @@
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+
+# Go build and test artifacts
+/bin/
+/dist/
+*.test
+coverage.out
+coverage.html
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store

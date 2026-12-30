@@ -9,26 +9,26 @@ import (
 )
 
 type Config struct {
-	Environment      string
-	HTTPAddr         string
-	ReadTimeout      time.Duration
+	Environment       string
+	HTTPAddr          string
+	ReadTimeout       time.Duration
 	ReadHeaderTimeout time.Duration
-	WriteTimeout     time.Duration
-	IdleTimeout      time.Duration
-	ShutdownTimeout  time.Duration
-	LogLevel         slog.Level
+	WriteTimeout      time.Duration
+	IdleTimeout       time.Duration
+	ShutdownTimeout   time.Duration
+	LogLevel          slog.Level
 }
 
 func Load() (Config, error) {
 	cfg := Config{
-		Environment: "development",
-		HTTPAddr: ":8080",
-		ReadTimeout: 5 * time.Second,
+		Environment:       "development",
+		HTTPAddr:          ":8080",
+		ReadTimeout:       5 * time.Second,
 		ReadHeaderTimeout: 5 * time.Second,
-		WriteTimeout: 15 * time.Second,
-		IdleTimeout: 60 * time.Second,
-		ShutdownTimeout: 10 * time.Second,
-		LogLevel: slog.LevelInfo,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		ShutdownTimeout:   10 * time.Second,
+		LogLevel:          slog.LevelInfo,
 	}
 
 	cfg.Environment = stringValue("APP_ENV", cfg.Environment)

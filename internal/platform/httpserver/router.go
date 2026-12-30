@@ -48,7 +48,7 @@ func recoverPanic(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if recovered := recover(); recovered != nil {
-				slog.ErrorContext(r.Context(), "HTTP handler panic", "panic", recovered)
+				slog.ErrorContext(r.Context(), "HTTP handler panic")
 				http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 			}
 		}()

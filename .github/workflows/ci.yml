@@ -14,8 +14,24 @@ concurrency:
 
 jobs:
   test:
-    name: Test and static analysis
+    name: Test, migrations and static analysis
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: y_nhie
+          POSTGRES_USER: y_nhie
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U y_nhie -d y_nhie"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://y_nhie:ci-only-password@127.0.0.1:5432/y_nhie?sslmode=disable
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -30,9 +46,12 @@ jobs:
         run: |
           files="$(gofmt -l .)"
           if [ -n "$files" ]; then
-            printf '%s\\n' "$files"
+            printf '%s\n' "$files"
             exit 1
           fi
+
+      - name: Apply PostgreSQL migrations
+        run: go run github.com/pressly/goose/v3/cmd/goose@v3.24.1 -dir migrations postgres "$DATABASE_URL" up
 
       - name: Vet
         run: go vet ./...

@@ -1,6 +1,7 @@
 package registry
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -37,7 +38,7 @@ func (h *Handler) listOrganizations(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) createOrganization(w http.ResponseWriter, r *http.Request) {
 	var input Organization
-	if err := decodeJSON(r, &input); err != nil { writeError(w, http.StatusBadRequest, err.Error()); return }
+	if err := decodeJSON(w, r, &input); err != nil { writeError(w, http.StatusBadRequest, err.Error()); return }
 	input.Name = strings.TrimSpace(input.Name)
 	if err := ValidateOrganization(input); err != nil { writeError(w, http.StatusUnprocessableEntity, err.Error()); return }
 	item, err := h.store.CreateOrganization(r.Context(), input)
@@ -54,7 +55,7 @@ func (h *Handler) listFacilities(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) createFacility(w http.ResponseWriter, r *http.Request) {
 	var input Facility
-	if err := decodeJSON(r, &input); err != nil { writeError(w, http.StatusBadRequest, err.Error()); return }
+	if err := decodeJSON(w, r, &input); err != nil { writeError(w, http.StatusBadRequest, err.Error()); return }
 	input.Name = strings.TrimSpace(input.Name)
 	if err := ValidateFacility(input); err != nil { writeError(w, http.StatusUnprocessableEntity, err.Error()); return }
 	item, err := h.store.CreateFacility(r.Context(), r.PathValue("organizationID"), input)
@@ -62,8 +63,8 @@ func (h *Handler) createFacility(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, item)
 }
 
-func decodeJSON(r *http.Request, dst any) error {
-	r.Body = http.MaxBytesReader(nil, r.Body, 1<<20)
+func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(dst); err != nil { return errors.New("request body must be valid JSON with supported fields") }

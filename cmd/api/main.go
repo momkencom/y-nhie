@@ -20,7 +20,6 @@ import (
 func main() {
 	cfg, err := config.Load()
 	if err != nil { slog.Error("load configuration", "error", err); os.Exit(1) }
-
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}))
 	slog.SetDefault(logger)
 
@@ -31,7 +30,7 @@ func main() {
 	defer db.Close()
 
 	registryRepository := registry.NewRepository(db.Pool)
-	registryHandler := registry.NewHandler(registryRepository)
+	registryHandler := registry.NewHandler(registryRepository, cfg.RegistryAPIToken)
 	handler := httpserver.NewRouter(health.NewHandler(db), registryHandler)
 	server := &http.Server{
 		Addr: cfg.HTTPAddr, Handler: handler,
@@ -47,14 +46,12 @@ func main() {
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) { serverErr <- err; return }
 		serverErr <- nil
 	}()
-
 	select {
 	case err := <-serverErr:
 		if err != nil { logger.Error("HTTP server stopped unexpectedly", "error", err); os.Exit(1) }
 		return
 	case <-ctx.Done():
 	}
-
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 	defer cancel()
 	if err := server.Shutdown(shutdownCtx); err != nil {

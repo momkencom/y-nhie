@@ -3,15 +3,12 @@ package health
 import (
 	"encoding/json"
 	"net/http"
-	"time"
 )
 
-type Handler struct {
-	startedAt time.Time
-}
+type Handler struct{}
 
 func NewHandler() *Handler {
-	return &Handler{startedAt: time.Now().UTC()}
+	return &Handler{}
 }
 
 func (h *Handler) Liveness(w http.ResponseWriter, _ *http.Request) {

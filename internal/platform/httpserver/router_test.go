@@ -26,6 +26,10 @@ func (registryStub) ListOrganizations(context.Context, int, int) ([]registry.Org
 	return nil, nil
 }
 
+func (registryStub) GetOrganization(_ context.Context, id string) (registry.Organization, error) {
+	return registry.Organization{ID: id}, nil
+}
+
 func (registryStub) CreateFacility(context.Context, string, registry.Facility) (registry.Facility, error) {
 	return registry.Facility{}, nil
 }

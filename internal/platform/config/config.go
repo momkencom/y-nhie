@@ -12,6 +12,7 @@ type Config struct {
 	Environment string
 	HTTPAddr string
 	DatabaseURL string
+	RegistryAPIToken string
 	ReadTimeout time.Duration
 	ReadHeaderTimeout time.Duration
 	WriteTimeout time.Duration
@@ -35,6 +36,7 @@ func Load() (Config, error) {
 	cfg.Environment = stringValue("APP_ENV", cfg.Environment)
 	cfg.HTTPAddr = stringValue("HTTP_ADDR", cfg.HTTPAddr)
 	cfg.DatabaseURL = stringValue("DATABASE_URL", cfg.DatabaseURL)
+	cfg.RegistryAPIToken = stringValue("REGISTRY_API_TOKEN", "")
 
 	var err error
 	if cfg.ReadTimeout, err = durationValue("HTTP_READ_TIMEOUT", cfg.ReadTimeout); err != nil { return Config{}, err }
@@ -46,15 +48,15 @@ func Load() (Config, error) {
 
 	if cfg.HTTPAddr == "" { return Config{}, fmt.Errorf("HTTP_ADDR must not be empty") }
 	if cfg.DatabaseURL == "" { return Config{}, fmt.Errorf("DATABASE_URL must not be empty") }
-	if cfg.Environment == "production" && cfg.DatabaseURL == "postgres://y_nhie:local-development-only@127.0.0.1:5432/y_nhie?sslmode=disable" {
-		return Config{}, fmt.Errorf("DATABASE_URL must be explicitly configured in production")
+	if cfg.Environment == "production" {
+		if cfg.DatabaseURL == "postgres://y_nhie:local-development-only@127.0.0.1:5432/y_nhie?sslmode=disable" { return Config{}, fmt.Errorf("DATABASE_URL must be explicitly configured in production") }
+		if cfg.RegistryAPIToken == "" { return Config{}, fmt.Errorf("REGISTRY_API_TOKEN must be configured in production") }
 	}
 	if cfg.ReadHeaderTimeout <= 0 || cfg.ReadTimeout <= 0 || cfg.WriteTimeout <= 0 || cfg.IdleTimeout <= 0 || cfg.ShutdownTimeout <= 0 {
 		return Config{}, fmt.Errorf("HTTP timeout values must be greater than zero")
 	}
 	return cfg, nil
 }
-
 func stringValue(key, fallback string) string {
 	if value, ok := os.LookupEnv(key); ok { return value }
 	return fallback

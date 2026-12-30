@@ -18,6 +18,10 @@ func (stubStore) ListOrganizations(context.Context, int, int) ([]Organization, e
 	return nil, nil
 }
 
+func (stubStore) GetOrganization(context.Context, string) (Organization, error) {
+	return Organization{ID: "00000000-0000-4000-8000-000000000001"}, nil
+}
+
 func (stubStore) CreateFacility(context.Context, string, Facility) (Facility, error) {
 	return Facility{}, nil
 }
@@ -61,5 +65,22 @@ func TestRegistryRejectsRequestsWhenAuthenticationIsUnconfigured(t *testing.T) {
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/organizations", nil))
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusServiceUnavailable)
+	}
+}
+
+func TestFacilityRoutesRejectMalformedOrganizationID(t *testing.T) {
+	mux := http.NewServeMux()
+	NewHandler(stubStore{}, "test-token").Register(mux)
+
+	for _, method := range []string{http.MethodGet, http.MethodPost} {
+		t.Run(method, func(t *testing.T) {
+			req := httptest.NewRequest(method, "/organizations/not-a-uuid/facilities", strings.NewReader(`{"name":"Clinic","type":"clinic"}`))
+			req.Header.Set("Authorization", "Bearer test-token")
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, req)
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+			}
+		})
 	}
 }

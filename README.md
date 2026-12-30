@@ -41,6 +41,7 @@ Requirements: Go 1.27+, Docker Compose.
 
 ```bash
 cp .env.example .env
+set -a && . ./.env && set +a
 docker compose up -d postgres
 go test ./...
 go vet ./...

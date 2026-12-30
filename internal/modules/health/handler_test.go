@@ -12,10 +12,8 @@ func TestHealthEndpoints(t *testing.T) {
 		call func(*Handler, http.ResponseWriter, *http.Request)
 		want string
 	}{
-		{name: "liveness", call: (*Handler).Liveness, want: "{"status":"alive"}
-"},
-		{name: "readiness", call: (*Handler).Readiness, want: "{"status":"bootstrap-ready"}
-"},
+		{name: "liveness", call: (*Handler).Liveness, want: "{\"status\":\"alive\"}\n"},
+		{name: "readiness", call: (*Handler).Readiness, want: "{\"status\":\"bootstrap-ready\"}\n"},
 	}
 
 	for _, tt := range tests {

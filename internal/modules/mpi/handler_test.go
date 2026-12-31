@@ -29,11 +29,16 @@ func (s *stubStore) ResolveIdentifier(context.Context, string, string) (Patient,
 	return Patient{}, ErrNotFound
 }
 
-func TestCreatePatientRequiresMPIAuthentication(t *testing.T) {
-	store := &stubStore{}
+func newTestHandler(store *stubStore) *http.ServeMux {
 	h := NewHandler(store, "secret")
 	mux := http.NewServeMux()
 	h.Register(mux)
+	return mux
+}
+
+func TestCreatePatientRequiresMPIAuthentication(t *testing.T) {
+	store := &stubStore{}
+	mux := newTestHandler(store)
 	req := httptest.NewRequest(http.MethodPost, "/mpi/patients", strings.NewReader(`{"givenName":"Amina","familyName":"Saleh"}`))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
@@ -47,10 +52,8 @@ func TestCreatePatientRequiresMPIAuthentication(t *testing.T) {
 
 func TestCreatePatientWithToken(t *testing.T) {
 	store := &stubStore{}
-	h := NewHandler(store, "secret")
-	mux := http.NewServeMux()
-	h.Register(mux)
-	req := httptest.NewRequest(http.MethodPost, "/mpi/patients", strings.NewReader(`{"givenName":"Amina","familyName":"Saleh"}`))
+	mux := newTestHandler(store)
+	req := httptest.NewRequest(http.MethodPost, "/mpi/patients", strings.NewReader(`{"givenName":"Amina","familyName":"Saleh","birthDate":"1992-04-17"}`))
 	req.Header.Set("Authorization", "Bearer secret")
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
@@ -59,6 +62,37 @@ func TestCreatePatientWithToken(t *testing.T) {
 	}
 	if store.createCalls != 1 {
 		t.Fatalf("repository calls=%d want=1", store.createCalls)
+	}
+}
+
+func TestCreatePatientRejectsTimestampBirthDate(t *testing.T) {
+	store := &stubStore{}
+	mux := newTestHandler(store)
+	req := httptest.NewRequest(http.MethodPost, "/mpi/patients", strings.NewReader(`{"givenName":"Amina","familyName":"Saleh","birthDate":"1992-04-17T00:00:00Z"}`))
+	req.Header.Set("Authorization", "Bearer secret")
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status=%d want=%d body=%s", rec.Code, http.StatusUnprocessableEntity, rec.Body.String())
+	}
+	if store.createCalls != 0 {
+		t.Fatal("invalid date reached repository")
+	}
+}
+
+func TestCreatePatientRejectsOversizedBody(t *testing.T) {
+	store := &stubStore{}
+	mux := newTestHandler(store)
+	body := `{"givenName":"` + strings.Repeat("a", 1<<20) + `","familyName":"Saleh"}`
+	req := httptest.NewRequest(http.MethodPost, "/mpi/patients", strings.NewReader(body))
+	req.Header.Set("Authorization", "Bearer secret")
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status=%d want=%d body=%s", rec.Code, http.StatusRequestEntityTooLarge, rec.Body.String())
+	}
+	if store.createCalls != 0 {
+		t.Fatal("oversized request reached repository")
 	}
 }
 

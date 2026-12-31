@@ -52,10 +52,10 @@ func (r *Repository) AddIdentifier(ctx context.Context, patientID string, in Add
 	if use == "" {
 		use = "usual"
 	}
-	normalized := normalizeIdentifier(in.Value)
+	value := strings.TrimSpace(in.Value)
 	const q = "INSERT INTO patient_identifiers (patient_id,identifier_system,identifier_value,normalized_value,identifier_use,assigning_organization_id,valid_from,valid_to) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id::text,patient_id::text,identifier_system,identifier_value,identifier_use,assigning_organization_id,valid_from,valid_to,created_at"
 	var out Identifier
-	err := r.db.QueryRow(ctx, q, patientID, strings.TrimSpace(in.System), strings.TrimSpace(in.Value), normalized, use, in.AssigningOrganizationID, in.ValidFrom, in.ValidTo).Scan(&out.ID, &out.PatientID, &out.System, &out.Value, &out.Use, &out.AssigningOrganizationID, &out.ValidFrom, &out.ValidTo, &out.CreatedAt)
+	err := r.db.QueryRow(ctx, q, patientID, strings.TrimSpace(in.System), value, value, use, in.AssigningOrganizationID, in.ValidFrom, in.ValidTo).Scan(&out.ID, &out.PatientID, &out.System, &out.Value, &out.Use, &out.AssigningOrganizationID, &out.ValidFrom, &out.ValidTo, &out.CreatedAt)
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -72,7 +72,7 @@ func (r *Repository) AddIdentifier(ctx context.Context, patientID string, in Add
 func (r *Repository) ResolveIdentifier(ctx context.Context, system, value string) (Patient, error) {
 	const q = "SELECT p.id::text,p.status,p.given_name,p.middle_name,p.family_name,p.birth_date,p.administrative_gender_code,p.created_at FROM patient_identifiers i JOIN patients p ON p.id=i.patient_id WHERE i.identifier_system=$1 AND i.normalized_value=$2 AND i.valid_to IS NULL AND p.status='active'"
 	var p Patient
-	err := r.db.QueryRow(ctx, q, strings.TrimSpace(system), normalizeIdentifier(value)).Scan(&p.ID, &p.Status, &p.GivenName, &p.MiddleName, &p.FamilyName, &p.BirthDate, &p.AdministrativeGenderCode, &p.CreatedAt)
+	err := r.db.QueryRow(ctx, q, strings.TrimSpace(system), strings.TrimSpace(value)).Scan(&p.ID, &p.Status, &p.GivenName, &p.MiddleName, &p.FamilyName, &p.BirthDate, &p.AdministrativeGenderCode, &p.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Patient{}, ErrNotFound
 	}
@@ -80,10 +80,6 @@ func (r *Repository) ResolveIdentifier(ctx context.Context, system, value string
 		return Patient{}, fmt.Errorf("resolve MPI identifier: %w", err)
 	}
 	return p, nil
-}
-
-func normalizeIdentifier(value string) string {
-	return strings.ToUpper(strings.Join(strings.Fields(strings.TrimSpace(value)), ""))
 }
 
 func trimPtr(value *string) *string {

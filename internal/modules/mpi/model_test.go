@@ -1,9 +1,6 @@
 package mpi
 
-import (
-	"testing"
-	"time"
-)
+import "testing"
 
 func TestValidateCreatePatient(t *testing.T) {
 	cases := []struct {
@@ -14,6 +11,9 @@ func TestValidateCreatePatient(t *testing.T) {
 		{name: "valid", input: CreatePatientInput{GivenName: "Amina", FamilyName: "Saleh"}},
 		{name: "missing given name", input: CreatePatientInput{FamilyName: "Saleh"}, wantErr: true},
 		{name: "missing family name", input: CreatePatientInput{GivenName: "Amina"}, wantErr: true},
+		{name: "valid date only", input: CreatePatientInput{GivenName: "Amina", FamilyName: "Saleh", BirthDate: stringPointer("1992-04-17")}},
+		{name: "timestamp rejected", input: CreatePatientInput{GivenName: "Amina", FamilyName: "Saleh", BirthDate: stringPointer("1992-04-17T00:00:00Z")}, wantErr: true},
+		{name: "invalid calendar date", input: CreatePatientInput{GivenName: "Amina", FamilyName: "Saleh", BirthDate: stringPointer("1992-02-30")}, wantErr: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -26,18 +26,17 @@ func TestValidateCreatePatient(t *testing.T) {
 }
 
 func TestValidateAddIdentifier(t *testing.T) {
-	from := time.Date(2020, 1, 2, 0, 0, 0, 0, time.UTC)
-	to := time.Date(2019, 1, 2, 0, 0, 0, 0, time.UTC)
-	if err := ValidateAddIdentifier(AddIdentifierInput{System: "urn:test:local", Value: "A-1"}); err != nil {
+	if err := ValidateAddIdentifier(AddIdentifierInput{System: "urn:test:local", Value: "A-1", ValidFrom: stringPointer("2020-01-02"), ValidTo: stringPointer("2020-01-03")}); err != nil {
 		t.Fatalf("valid identifier rejected: %v", err)
 	}
-	if err := ValidateAddIdentifier(AddIdentifierInput{System: "urn:test:local", Value: "A-1", ValidFrom: &from, ValidTo: &to}); err == nil {
+	if err := ValidateAddIdentifier(AddIdentifierInput{System: "urn:test:local", Value: "A-1", ValidFrom: stringPointer("2020-01-03"), ValidTo: stringPointer("2020-01-02")}); err == nil {
 		t.Fatal("expected invalid validity range")
+	}
+	if err := ValidateAddIdentifier(AddIdentifierInput{System: "urn:test:local", Value: "A-1", ValidFrom: stringPointer("2020-13-01")}); err == nil {
+		t.Fatal("expected invalid date rejection")
 	}
 }
 
-func TestNormalizeIdentifier(t *testing.T) {
-	if got := normalizeIdentifier("  ab  12-c "); got != "AB12-C" {
-		t.Fatalf("normalizeIdentifier=%q", got)
-	}
+func stringPointer(value string) *string {
+	return &value
 }

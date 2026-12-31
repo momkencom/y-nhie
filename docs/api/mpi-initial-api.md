@@ -11,10 +11,12 @@ Request:
   "givenName": "Amina",
   "middleName": "Hassan",
   "familyName": "Saleh",
-  "birthDate": "1992-04-17T00:00:00Z",
+  "birthDate": "1992-04-17",
   "administrativeGenderCode": "female"
 }
 ```
+
+Birth dates and identifier validity dates use the date-only `YYYY-MM-DD` representation (FHIR `date` semantics); timestamps are rejected.
 
 Returns the platform patient UUID and minimal identity attributes. This operation does not create a clinical record.
 
@@ -31,7 +33,9 @@ Request:
 {
   "system": "urn:example:issuer:local",
   "value": "A-001928",
-  "use": "official"
+  "use": "official",
+  "validFrom": "2024-01-01",
+  "validTo": "2025-12-31"
 }
 ```
 
@@ -40,7 +44,9 @@ The system value is mandatory and scopes uniqueness. The example namespace is il
 ## Resolve an exact identifier
 `GET /mpi/identifiers/resolve?system=urn%3Aexample%3Aissuer%3Alocal&value=A-001928`
 
-Returns an active patient identity only when an active, non-expired identifier matches exactly after conservative whitespace/case normalization. This is not demographic search and does not perform probabilistic matching.
+Resolution is exact and namespace-scoped. The current implementation trims leading and trailing whitespace only; it preserves case and internal whitespace. No universal case folding or whitespace removal is applied because identifier normalization is issuer-specific and must be governed by a versioned system profile before being enabled.
+
+This is not demographic search and does not perform probabilistic matching.
 
 ## Status codes
 - 201: created.
@@ -49,6 +55,7 @@ Returns an active patient identity only when an active, non-expired identifier m
 - 401: missing/invalid bearer token.
 - 404: patient/identifier not found.
 - 409: identifier already assigned in the namespace.
+- 413: request body exceeds 1 MiB.
 - 422: validation failure.
 - 503: MPI token is not configured.
 

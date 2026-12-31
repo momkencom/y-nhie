@@ -7,43 +7,43 @@ import (
 )
 
 type Patient struct {
-	ID                       string     `json:"id"`
-	Status                   string     `json:"status"`
-	GivenName                string     `json:"givenName"`
-	MiddleName               *string    `json:"middleName,omitempty"`
-	FamilyName               string     `json:"familyName"`
-	BirthDate                *time.Time `json:"birthDate,omitempty"`
-	AdministrativeGenderCode *string    `json:"administrativeGenderCode,omitempty"`
-	CreatedAt                time.Time  `json:"createdAt"`
+	ID string `json:"id"`
+	Status string `json:"status"`
+	GivenName string `json:"givenName"`
+	MiddleName *string `json:"middleName,omitempty"`
+	FamilyName string `json:"familyName"`
+	BirthDate *string `json:"birthDate,omitempty"`
+	AdministrativeGenderCode *string `json:"administrativeGenderCode,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
 }
 
 type Identifier struct {
-	ID                      string     `json:"id"`
-	PatientID               string     `json:"patientId"`
-	System                  string     `json:"system"`
-	Value                   string     `json:"value"`
-	Use                     string     `json:"use"`
-	AssigningOrganizationID *string    `json:"assigningOrganizationId,omitempty"`
-	ValidFrom               *time.Time `json:"validFrom,omitempty"`
-	ValidTo                 *time.Time `json:"validTo,omitempty"`
-	CreatedAt               time.Time  `json:"createdAt"`
+	ID string `json:"id"`
+	PatientID string `json:"patientId"`
+	System string `json:"system"`
+	Value string `json:"value"`
+	Use string `json:"use"`
+	AssigningOrganizationID *string `json:"assigningOrganizationId,omitempty"`
+	ValidFrom *string `json:"validFrom,omitempty"`
+	ValidTo *string `json:"validTo,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
 }
 
 type CreatePatientInput struct {
-	GivenName                string     `json:"givenName"`
-	MiddleName               *string    `json:"middleName,omitempty"`
-	FamilyName               string     `json:"familyName"`
-	BirthDate                *time.Time `json:"birthDate,omitempty"`
-	AdministrativeGenderCode *string    `json:"administrativeGenderCode,omitempty"`
+	GivenName string `json:"givenName"`
+	MiddleName *string `json:"middleName,omitempty"`
+	FamilyName string `json:"familyName"`
+	BirthDate *string `json:"birthDate,omitempty"`
+	AdministrativeGenderCode *string `json:"administrativeGenderCode,omitempty"`
 }
 
 type AddIdentifierInput struct {
-	System                  string     `json:"system"`
-	Value                   string     `json:"value"`
-	Use                     string     `json:"use,omitempty"`
-	AssigningOrganizationID *string    `json:"assigningOrganizationId,omitempty"`
-	ValidFrom               *time.Time `json:"validFrom,omitempty"`
-	ValidTo                 *time.Time `json:"validTo,omitempty"`
+	System string `json:"system"`
+	Value string `json:"value"`
+	Use string `json:"use,omitempty"`
+	AssigningOrganizationID *string `json:"assigningOrganizationId,omitempty"`
+	ValidFrom *string `json:"validFrom,omitempty"`
+	ValidTo *string `json:"validTo,omitempty"`
 }
 
 func ValidateCreatePatient(v CreatePatientInput) error {
@@ -55,6 +55,9 @@ func ValidateCreatePatient(v CreatePatientInput) error {
 	}
 	if v.MiddleName != nil && len(strings.TrimSpace(*v.MiddleName)) > 200 {
 		return errors.New("middleName must not exceed 200 characters")
+	}
+	if v.BirthDate != nil && !validDate(*v.BirthDate) {
+		return errors.New("birthDate must use YYYY-MM-DD format")
 	}
 	if v.AdministrativeGenderCode != nil && (len(strings.TrimSpace(*v.AdministrativeGenderCode)) < 1 || len(strings.TrimSpace(*v.AdministrativeGenderCode)) > 64) {
 		return errors.New("administrativeGenderCode must contain between 1 and 64 characters")
@@ -77,8 +80,19 @@ func ValidateAddIdentifier(v AddIdentifierInput) error {
 	default:
 		return errors.New("unsupported identifier use")
 	}
-	if v.ValidFrom != nil && v.ValidTo != nil && v.ValidTo.Before(*v.ValidFrom) {
+	if v.ValidFrom != nil && !validDate(*v.ValidFrom) {
+		return errors.New("validFrom must use YYYY-MM-DD format")
+	}
+	if v.ValidTo != nil && !validDate(*v.ValidTo) {
+		return errors.New("validTo must use YYYY-MM-DD format")
+	}
+	if v.ValidFrom != nil && v.ValidTo != nil && *v.ValidTo < *v.ValidFrom {
 		return errors.New("validTo must not be before validFrom")
 	}
 	return nil
+}
+
+func validDate(value string) bool {
+	parsed, err := time.Parse(time.DateOnly, value)
+	return err == nil && parsed.Format(time.DateOnly) == value
 }

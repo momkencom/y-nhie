@@ -12,6 +12,8 @@ import (
 	"time"
 )
 
+var errRequestTooLarge = errors.New("request body too large")
+
 type store interface {
 	CreatePatient(context.Context, CreatePatientInput) (Patient, error)
 	GetPatient(context.Context, string) (Patient, error)
@@ -55,7 +57,7 @@ func (h *Handler) authorize(next http.Handler) http.Handler {
 func (h *Handler) createPatient(w http.ResponseWriter, r *http.Request) {
 	var in CreatePatientInput
 	if err := decode(w, r, &in); err != nil {
-		mpiError(w, http.StatusBadRequest, err.Error())
+		writeDecodeError(w, err)
 		return
 	}
 	in.GivenName = strings.TrimSpace(in.GivenName)
@@ -98,7 +100,7 @@ func (h *Handler) addIdentifier(w http.ResponseWriter, r *http.Request) {
 	}
 	var in AddIdentifierInput
 	if err := decode(w, r, &in); err != nil {
-		mpiError(w, http.StatusBadRequest, err.Error())
+		writeDecodeError(w, err)
 		return
 	}
 	in.System = strings.TrimSpace(in.System)
@@ -144,13 +146,32 @@ func decode(w http.ResponseWriter, r *http.Request, dst any) error {
 	d := json.NewDecoder(r.Body)
 	d.DisallowUnknownFields()
 	if err := d.Decode(dst); err != nil {
-		return errors.New("request body must be valid JSON with supported fields")
+		return classifyDecodeError(err)
 	}
 	var extra any
 	if err := d.Decode(&extra); !errors.Is(err, io.EOF) {
-		return errors.New("request body must contain exactly one JSON value")
+		if err == nil {
+			return errors.New("request body must contain exactly one JSON value")
+		}
+		return classifyDecodeError(err)
 	}
 	return nil
+}
+
+func classifyDecodeError(err error) error {
+	var maxBytesErr *http.MaxBytesError
+	if errors.As(err, &maxBytesErr) {
+		return errRequestTooLarge
+	}
+	return errors.New("request body must be valid JSON with supported fields")
+}
+
+func writeDecodeError(w http.ResponseWriter, err error) {
+	if errors.Is(err, errRequestTooLarge) {
+		mpiError(w, http.StatusRequestEntityTooLarge, "request body exceeds the 1 MiB limit")
+		return
+	}
+	mpiError(w, http.StatusBadRequest, err.Error())
 }
 
 func uuid(v string) bool {

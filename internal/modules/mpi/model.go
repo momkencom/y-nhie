@@ -7,14 +7,14 @@ import (
 )
 
 type Patient struct {
-	ID                      string     `json:"id"`
-	Status                  string     `json:"status"`
-	GivenName               string     `json:"givenName"`
-	MiddleName              *string    `json:"middleName,omitempty"`
-	FamilyName              string     `json:"familyName"`
-	BirthDate               *time.Time `json:"birthDate,omitempty"`
-	AdministrativeGenderCode *string   `json:"administrativeGenderCode,omitempty"`
-	CreatedAt               time.Time  `json:"createdAt"`
+	ID                       string     `json:"id"`
+	Status                   string     `json:"status"`
+	GivenName                string     `json:"givenName"`
+	MiddleName               *string    `json:"middleName,omitempty"`
+	FamilyName               string     `json:"familyName"`
+	BirthDate                *time.Time `json:"birthDate,omitempty"`
+	AdministrativeGenderCode *string    `json:"administrativeGenderCode,omitempty"`
+	CreatedAt                time.Time  `json:"createdAt"`
 }
 
 type Identifier struct {

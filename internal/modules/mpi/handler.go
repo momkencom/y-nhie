@@ -18,6 +18,8 @@ type store interface {
 	CreatePatient(context.Context, CreatePatientInput) (Patient, error)
 	GetPatient(context.Context, string) (Patient, error)
 	AddIdentifier(context.Context, string, AddIdentifierInput) (Identifier, error)
+	ListPatientIdentifiers(context.Context, string) ([]Identifier, error)
+	RetireIdentifier(context.Context, string, string) (Identifier, error)
 	ResolveIdentifier(context.Context, string, string) (Patient, error)
 }
 
@@ -33,7 +35,9 @@ func NewHandler(repository store, token string) *Handler {
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.Handle("POST /mpi/patients", h.authorize(http.HandlerFunc(h.createPatient)))
 	mux.Handle("GET /mpi/patients/{patientID}", h.authorize(http.HandlerFunc(h.getPatient)))
+	mux.Handle("GET /mpi/patients/{patientID}/identifiers", h.authorize(http.HandlerFunc(h.listPatientIdentifiers)))
 	mux.Handle("POST /mpi/patients/{patientID}/identifiers", h.authorize(http.HandlerFunc(h.addIdentifier)))
+	mux.Handle("POST /mpi/identifiers/{identifierID}/retire", h.authorize(http.HandlerFunc(h.retireIdentifier)))
 	mux.Handle("GET /mpi/identifiers/resolve", h.authorize(http.HandlerFunc(h.resolveIdentifier)))
 }
 
@@ -92,6 +96,24 @@ func (h *Handler) getPatient(w http.ResponseWriter, r *http.Request) {
 	mpiJSON(w, http.StatusOK, p)
 }
 
+func (h *Handler) listPatientIdentifiers(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("patientID")
+	if !uuid(id) {
+		mpiError(w, http.StatusBadRequest, "patientID must be a UUID")
+		return
+	}
+	items, err := h.store.ListPatientIdentifiers(r.Context(), id)
+	if errors.Is(err, ErrNotFound) {
+		mpiError(w, http.StatusNotFound, "patient not found")
+		return
+	}
+	if err != nil {
+		mpiError(w, http.StatusInternalServerError, "MPI identifier query failed")
+		return
+	}
+	mpiJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
 func (h *Handler) addIdentifier(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("patientID")
 	if !uuid(id) {
@@ -119,6 +141,34 @@ func (h *Handler) addIdentifier(w http.ResponseWriter, r *http.Request) {
 		mpiError(w, http.StatusInternalServerError, "identifier could not be added")
 	default:
 		mpiJSON(w, http.StatusCreated, out)
+	}
+}
+
+func (h *Handler) retireIdentifier(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("identifierID")
+	if !uuid(id) {
+		mpiError(w, http.StatusBadRequest, "identifierID must be a UUID")
+		return
+	}
+	var in RetireIdentifierInput
+	if err := decode(w, r, &in); err != nil {
+		writeDecodeError(w, err)
+		return
+	}
+	if err := ValidateRetireIdentifier(in); err != nil {
+		mpiError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	out, err := h.store.RetireIdentifier(r.Context(), id, in.ValidTo)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		mpiError(w, http.StatusNotFound, "identifier not found")
+	case errors.Is(err, ErrConflict):
+		mpiError(w, http.StatusConflict, "identifier is already retired or validity range conflicts")
+	case err != nil:
+		mpiError(w, http.StatusInternalServerError, "identifier could not be retired")
+	default:
+		mpiJSON(w, http.StatusOK, out)
 	}
 }
 

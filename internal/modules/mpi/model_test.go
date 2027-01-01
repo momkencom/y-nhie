@@ -37,6 +37,28 @@ func TestValidateAddIdentifier(t *testing.T) {
 	}
 }
 
+func TestValidateRetireIdentifier(t *testing.T) {
+	if err := ValidateRetireIdentifier(RetireIdentifierInput{ValidTo: "2026-12-31"}); err != nil {
+		t.Fatalf("valid retirement date rejected: %v", err)
+	}
+	if err := ValidateRetireIdentifier(RetireIdentifierInput{ValidTo: "2026-02-30"}); err == nil {
+		t.Fatal("invalid calendar date accepted")
+	}
+}
+
+func TestNormalizeIdentifierIsNamespaceConservative(t *testing.T) {
+	got, err := normalizeIdentifier(" MiX- AbC ", "exact")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "MiX- AbC" {
+		t.Fatalf("normalized value=%q want case/internal whitespace preserved", got)
+	}
+	if _, err := normalizeIdentifier("ABC", "uppercase"); err == nil {
+		t.Fatal("unsupported normalization rule accepted")
+	}
+}
+
 func stringPointer(value string) *string {
 	return &value
 }

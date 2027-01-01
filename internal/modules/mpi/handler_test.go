@@ -25,6 +25,14 @@ func (s *stubStore) AddIdentifier(context.Context, string, AddIdentifierInput) (
 	return Identifier{}, ErrNotFound
 }
 
+func (s *stubStore) ListPatientIdentifiers(context.Context, string) ([]Identifier, error) {
+	return nil, nil
+}
+
+func (s *stubStore) RetireIdentifier(context.Context, string, string) (Identifier, error) {
+	return Identifier{}, ErrNotFound
+}
+
 func (s *stubStore) ResolveIdentifier(context.Context, string, string) (Patient, error) {
 	return Patient{}, ErrNotFound
 }
@@ -93,6 +101,18 @@ func TestCreatePatientRejectsOversizedBody(t *testing.T) {
 	}
 	if store.createCalls != 0 {
 		t.Fatal("oversized request reached repository")
+	}
+}
+
+func TestRetireIdentifierRejectsInvalidDate(t *testing.T) {
+	store := &stubStore{}
+	mux := newTestHandler(store)
+	req := httptest.NewRequest(http.MethodPost, "/mpi/identifiers/8d6f2c5e-7f2d-4d18-8a6a-90f2e2e1c311/retire", strings.NewReader(`{"validTo":"not-a-date"}`))
+	req.Header.Set("Authorization", "Bearer secret")
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status=%d want=%d body=%s", rec.Code, http.StatusUnprocessableEntity, rec.Body.String())
 	}
 }
 

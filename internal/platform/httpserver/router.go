@@ -9,19 +9,18 @@ import (
 	"time"
 
 	"github.com/momkencom/y-nhie/internal/modules/health"
-	"github.com/momkencom/y-nhie/internal/modules/mpi"
-	"github.com/momkencom/y-nhie/internal/modules/registry"
 )
 
-func NewRouter(healthHandler *health.Handler, registryHandler *registry.Handler, mpiHandlers ...*mpi.Handler) http.Handler {
+type routeRegistrar interface {
+	Register(*http.ServeMux)
+}
+
+func NewRouter(healthHandler *health.Handler, routeHandlers ...routeRegistrar) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthHandler.Liveness)
 	mux.HandleFunc("GET /readyz", healthHandler.Readiness)
-	registryHandler.Register(mux)
-	for _, handler := range mpiHandlers {
-		if handler != nil {
-			handler.Register(mux)
-		}
+	for _, handler := range routeHandlers {
+		handler.Register(mux)
 	}
 	return requestID(recoverPanic(mux))
 }

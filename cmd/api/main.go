@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/momkencom/y-nhie/internal/modules/fhir"
 	"github.com/momkencom/y-nhie/internal/modules/health"
 	"github.com/momkencom/y-nhie/internal/modules/mpi"
 	"github.com/momkencom/y-nhie/internal/modules/registry"
@@ -39,7 +40,8 @@ func main() {
 	registryHandler := registry.NewHandler(registryRepository, cfg.RegistryAPIToken)
 	mpiRepository := mpi.NewRepository(db.Pool)
 	mpiHandler := mpi.NewHandler(mpiRepository, cfg.MPIAPIToken)
-	handler := httpserver.NewRouter(health.NewHandler(db), registryHandler, mpiHandler)
+	fhirHandler := fhir.NewHandler(mpiRepository, cfg.MPIAPIToken)
+	handler := httpserver.NewRouter(health.NewHandler(db), registryHandler, mpiHandler, fhirHandler)
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
 		Handler:           handler,

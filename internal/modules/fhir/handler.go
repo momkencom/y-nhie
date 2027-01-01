@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/momkencom/y-nhie/internal/modules/mpi"
 )
@@ -28,6 +29,7 @@ func NewHandler(repository patientStore, token string) *Handler {
 }
 
 func (h *Handler) Register(mux *http.ServeMux) {
+	mux.Handle("GET /fhir/metadata", h.authorize(http.HandlerFunc(h.metadata)))
 	mux.Handle("GET /fhir/Patient", h.authorize(http.HandlerFunc(h.searchPatients)))
 	mux.Handle("GET /fhir/Patient/{patientID}", h.authorize(http.HandlerFunc(h.readPatient)))
 }
@@ -47,6 +49,33 @@ func (h *Handler) authorize(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func (h *Handler) metadata(w http.ResponseWriter, _ *http.Request) {
+	statement := CapabilityStatement{
+		ResourceType: "CapabilityStatement",
+		Status:       "active",
+		Date:         time.Now().UTC().Format(time.RFC3339),
+		Kind:         "instance",
+		FHIRVersion:  "4.0.1",
+		Format:       []string{"application/fhir+json"},
+		Rest: []CapabilityRest{{
+			Mode: "server",
+			Resource: []CapabilityResource{{
+				Type: "Patient",
+				Interaction: []CapabilityInteraction{
+					{Code: "read"},
+					{Code: "search-type"},
+				},
+				SearchParam: []CapabilitySearchParam{{
+					Name:          "identifier",
+					Type:          "token",
+					Documentation: "Exact namespace-scoped identifier search.",
+				}},
+			}},
+		}},
+	}
+	writeFHIR(w, http.StatusOK, statement)
 }
 
 func (h *Handler) readPatient(w http.ResponseWriter, r *http.Request) {
@@ -120,6 +149,37 @@ func (h *Handler) searchPatients(w http.ResponseWriter, r *http.Request) {
 		}},
 	}
 	writeFHIR(w, http.StatusOK, bundle)
+}
+
+type CapabilityStatement struct {
+	ResourceType string            `json:"resourceType"`
+	Status       string            `json:"status"`
+	Date         string            `json:"date"`
+	Kind         string            `json:"kind"`
+	FHIRVersion  string            `json:"fhirVersion"`
+	Format       []string          `json:"format"`
+	Rest         []CapabilityRest  `json:"rest"`
+}
+
+type CapabilityRest struct {
+	Mode     string               `json:"mode"`
+	Resource []CapabilityResource `json:"resource"`
+}
+
+type CapabilityResource struct {
+	Type        string                    `json:"type"`
+	Interaction []CapabilityInteraction   `json:"interaction"`
+	SearchParam []CapabilitySearchParam   `json:"searchParam,omitempty"`
+}
+
+type CapabilityInteraction struct {
+	Code string `json:"code"`
+}
+
+type CapabilitySearchParam struct {
+	Name          string `json:"name"`
+	Type          string `json:"type"`
+	Documentation string `json:"documentation,omitempty"`
 }
 
 type PatientResource struct {

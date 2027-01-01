@@ -27,6 +27,32 @@ ALTER TABLE patient_identifiers
     REFERENCES identifier_system_profiles (identifier_system, profile_version)
     ON DELETE RESTRICT;
 
+-- Refuse to install the overlap guard on legacy data that is already ambiguous.
+-- +goose StatementBegin
+DO $
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM patient_identifiers
+        WHERE valid_from IS NOT NULL AND valid_to IS NOT NULL AND valid_to < valid_from
+    ) THEN
+        RAISE EXCEPTION 'MPI migration blocked: identifier validity ranges contain invalid dates';
+    END IF;
+    IF EXISTS (
+        SELECT 1
+        FROM patient_identifiers a
+        JOIN patient_identifiers b
+          ON a.identifier_system = b.identifier_system
+         AND a.normalized_value = b.normalized_value
+         AND a.id < b.id
+        WHERE daterange(COALESCE(a.valid_from, '-infinity'::date), COALESCE(a.valid_to, 'infinity'::date), '[]')
+              && daterange(COALESCE(b.valid_from, '-infinity'::date), COALESCE(b.valid_to, 'infinity'::date), '[]')
+    ) THEN
+        RAISE EXCEPTION 'MPI migration blocked: duplicate issuer identifiers have overlapping validity; reconcile them before migration';
+    END IF;
+END;
+$;
+-- +goose StatementEnd
+
 -- Prevent overlapping inclusive validity intervals for the same issuer/value.
 -- Advisory locks serialize concurrent inserts/updates for a namespace/value pair.
 -- +goose StatementBegin

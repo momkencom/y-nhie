@@ -219,6 +219,10 @@ func (r *Repository) RetireIdentifier(ctx context.Context, identifierID, validTo
 		return Identifier{}, ErrNotFound
 	}
 	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return Identifier{}, ErrConflict
+		}
 		return Identifier{}, fmt.Errorf("retire MPI identifier: %w", err)
 	}
 	if err := insertAudit(ctx, tx, "mpi.identifier.retired", "patient", out.PatientID, "success", map[string]any{"identifierSystem": out.System, "identifierId": out.ID, "validTo": validTo}); err != nil {

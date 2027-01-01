@@ -69,6 +69,7 @@ func (h *Handler) metadata(w http.ResponseWriter, _ *http.Request) {
 				},
 				SearchParam: []CapabilitySearchParam{{
 					Name:          "identifier",
+					Definition:    "http://hl7.org/fhir/SearchParameter/Patient-identifier",
 					Type:          "token",
 					Documentation: "Exact namespace-scoped identifier search.",
 				}},

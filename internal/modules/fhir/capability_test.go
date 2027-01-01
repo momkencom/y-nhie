@@ -33,7 +33,7 @@ func TestFHIRMetadataAdvertisesImplementedInteractions(t *testing.T) {
 	if resource.Type != "Patient" || len(resource.Interaction) != 2 || len(resource.SearchParam) != 1 {
 		t.Fatalf("Patient capability=%+v", resource)
 	}
-	if resource.SearchParam[0].Name != "identifier" || resource.SearchParam[0].Type != "token" {
+	if resource.SearchParam[0].Name != "identifier" || resource.SearchParam[0].Type != "token" || resource.SearchParam[0].Definition != "http://hl7.org/fhir/SearchParameter/Patient-identifier" {
 		t.Fatalf("search parameter=%+v", resource.SearchParam)
 	}
 }

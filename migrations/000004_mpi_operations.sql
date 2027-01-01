@@ -29,7 +29,7 @@ ALTER TABLE patient_identifiers
 
 -- Refuse to install the overlap guard on legacy data that is already ambiguous.
 -- +goose StatementBegin
-DO $
+DO $mpi$
 BEGIN
     IF EXISTS (
         SELECT 1 FROM patient_identifiers
@@ -50,7 +50,7 @@ BEGIN
         RAISE EXCEPTION 'MPI migration blocked: duplicate issuer identifiers have overlapping validity; reconcile them before migration';
     END IF;
 END;
-$;
+$mpi$;
 -- +goose StatementEnd
 
 -- Prevent overlapping inclusive validity intervals for the same issuer/value.

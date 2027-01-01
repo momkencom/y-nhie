@@ -153,7 +153,7 @@ func (h *Handler) searchPatients(w http.ResponseWriter, r *http.Request) {
 }
 
 type CapabilityStatement struct {
-	ResourceType string            `json:"resourceType"`
+	ResourceType string           `json:"resourceType"`
 	Status       string            `json:"status"`
 	Date         string            `json:"date"`
 	Kind         string            `json:"kind"`
@@ -179,6 +179,7 @@ type CapabilityInteraction struct {
 
 type CapabilitySearchParam struct {
 	Name          string `json:"name"`
+	Definition    string `json:"definition"`
 	Type          string `json:"type"`
 	Documentation string `json:"documentation,omitempty"`
 }

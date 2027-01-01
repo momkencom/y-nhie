@@ -143,6 +143,26 @@ func TestFHIRIdentifierSearchReturnsSearchsetBundle(t *testing.T) {
 	}
 }
 
+func TestFHIRIdentifierSearchReturnsEmptySearchset(t *testing.T) {
+	handler := NewHandler(testStore{resolveErr: mpi.ErrNotFound}, "secret")
+	mux := http.NewServeMux()
+	handler.Register(mux)
+	request := httptest.NewRequest(http.MethodGet, "/fhir/Patient?identifier=urn%3Atest%3Aissuer%7Cunknown", nil)
+	request.Header.Set("Authorization", "Bearer secret")
+	recorder := httptest.NewRecorder()
+	mux.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status=%d want=%d body=%s", recorder.Code, http.StatusOK, recorder.Body.String())
+	}
+	var bundle Bundle
+	if err := json.Unmarshal(recorder.Body.Bytes(), &bundle); err != nil {
+		t.Fatalf("decode empty Bundle: %v", err)
+	}
+	if bundle.ResourceType != "Bundle" || bundle.Type != "searchset" || bundle.Total != 0 || len(bundle.Entry) != 0 {
+		t.Fatalf("empty searchset=%+v", bundle)
+	}
+}
+
 func TestFHIRIdentifierSearchRejectsUnscopedQuery(t *testing.T) {
 	handler := NewHandler(testStore{}, "secret")
 	mux := http.NewServeMux()

@@ -97,7 +97,7 @@ func (h *Handler) searchPatients(w http.ResponseWriter, r *http.Request) {
 	}
 	patient, err := h.store.ResolveIdentifier(r.Context(), system, value)
 	if errors.Is(err, mpi.ErrNotFound) {
-		writeOutcome(w, http.StatusNotFound, "not-found", "No Patient matches the supplied identifier")
+		writeFHIR(w, http.StatusOK, Bundle{ResourceType: "Bundle", Type: "searchset", Total: 0, Entry: []BundleEntry{}})
 		return
 	}
 	if err != nil {

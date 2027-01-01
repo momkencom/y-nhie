@@ -9,14 +9,19 @@ import (
 	"time"
 
 	"github.com/momkencom/y-nhie/internal/modules/health"
-	"github.com/momkencom/y-nhie/internal/modules/registry"
 )
 
-func NewRouter(healthHandler *health.Handler, registryHandler *registry.Handler) http.Handler {
+type routeRegistrar interface {
+	Register(*http.ServeMux)
+}
+
+func NewRouter(healthHandler *health.Handler, routeHandlers ...routeRegistrar) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthHandler.Liveness)
 	mux.HandleFunc("GET /readyz", healthHandler.Readiness)
-	registryHandler.Register(mux)
+	for _, handler := range routeHandlers {
+		handler.Register(mux)
+	}
 	return requestID(recoverPanic(mux))
 }
 
@@ -36,8 +41,7 @@ func validRequestID(id string) bool {
 		return false
 	}
 	for _, char := range id {
-		if !(char >= 'a' && char <= 'z') && !(char >= 'A' && char <= 'Z') &&
-			!(char >= '0' && char <= '9') && char != '-' && char != '_' && char != '.' {
+		if !(char >= 'a' && char <= 'z') && !(char >= 'A' && char <= 'Z') && !(char >= '0' && char <= '9') && char != '-' && char != '_' && char != '.' {
 			return false
 		}
 	}

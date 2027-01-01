@@ -13,6 +13,7 @@ type Config struct {
 	HTTPAddr          string
 	DatabaseURL       string
 	RegistryAPIToken  string
+	MPIAPIToken       string
 	ReadTimeout       time.Duration
 	ReadHeaderTimeout time.Duration
 	WriteTimeout      time.Duration
@@ -23,21 +24,17 @@ type Config struct {
 
 func Load() (Config, error) {
 	cfg := Config{
-		Environment:       "development",
-		HTTPAddr:          ":8080",
-		DatabaseURL:       "postgres://y_nhie:local-development-only@127.0.0.1:5432/y_nhie?sslmode=disable",
-		ReadTimeout:       5 * time.Second,
-		ReadHeaderTimeout: 5 * time.Second,
-		WriteTimeout:      15 * time.Second,
-		IdleTimeout:       60 * time.Second,
-		ShutdownTimeout:   10 * time.Second,
-		LogLevel:          slog.LevelInfo,
+		Environment: "development", HTTPAddr: ":8080",
+		DatabaseURL: "postgres://y_nhie:local-development-only@127.0.0.1:5432/y_nhie?sslmode=disable",
+		ReadTimeout: 5 * time.Second, ReadHeaderTimeout: 5 * time.Second,
+		WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second,
+		ShutdownTimeout: 10 * time.Second, LogLevel: slog.LevelInfo,
 	}
 	cfg.Environment = stringValue("APP_ENV", cfg.Environment)
 	cfg.HTTPAddr = stringValue("HTTP_ADDR", cfg.HTTPAddr)
 	cfg.DatabaseURL = stringValue("DATABASE_URL", cfg.DatabaseURL)
 	cfg.RegistryAPIToken = stringValue("REGISTRY_API_TOKEN", "")
-
+	cfg.MPIAPIToken = stringValue("MPI_API_TOKEN", "")
 	var err error
 	if cfg.ReadTimeout, err = durationValue("HTTP_READ_TIMEOUT", cfg.ReadTimeout); err != nil {
 		return Config{}, err
@@ -57,7 +54,6 @@ func Load() (Config, error) {
 	if cfg.LogLevel, err = logLevelValue("LOG_LEVEL", cfg.LogLevel); err != nil {
 		return Config{}, err
 	}
-
 	if cfg.HTTPAddr == "" {
 		return Config{}, fmt.Errorf("HTTP_ADDR must not be empty")
 	}
@@ -71,6 +67,7 @@ func Load() (Config, error) {
 		if cfg.RegistryAPIToken == "" {
 			return Config{}, fmt.Errorf("REGISTRY_API_TOKEN must be configured in production")
 		}
+		// MPI routes remain disabled (503) until MPI_API_TOKEN is configured.
 	}
 	if cfg.ReadHeaderTimeout <= 0 || cfg.ReadTimeout <= 0 || cfg.WriteTimeout <= 0 || cfg.IdleTimeout <= 0 || cfg.ShutdownTimeout <= 0 {
 		return Config{}, fmt.Errorf("HTTP timeout values must be greater than zero")

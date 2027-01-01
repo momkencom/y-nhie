@@ -10,7 +10,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/momkencom/y-nhie/internal/modules/fhir"
 	"github.com/momkencom/y-nhie/internal/modules/health"
+	"github.com/momkencom/y-nhie/internal/modules/mpi"
 	"github.com/momkencom/y-nhie/internal/modules/registry"
 	"github.com/momkencom/y-nhie/internal/platform/config"
 	"github.com/momkencom/y-nhie/internal/platform/database"
@@ -25,7 +27,6 @@ func main() {
 	}
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}))
 	slog.SetDefault(logger)
-
 	startupCtx, startupCancel := context.WithTimeout(context.Background(), 10*time.Second)
 	db, err := database.Open(startupCtx, cfg.DatabaseURL)
 	startupCancel()
@@ -37,11 +38,17 @@ func main() {
 
 	registryRepository := registry.NewRepository(db.Pool)
 	registryHandler := registry.NewHandler(registryRepository, cfg.RegistryAPIToken)
-	handler := httpserver.NewRouter(health.NewHandler(db), registryHandler)
+	mpiRepository := mpi.NewRepository(db.Pool)
+	mpiHandler := mpi.NewHandler(mpiRepository, cfg.MPIAPIToken)
+	fhirHandler := fhir.NewHandler(mpiRepository, cfg.MPIAPIToken)
+	handler := httpserver.NewRouter(health.NewHandler(db), registryHandler, mpiHandler, fhirHandler)
 	server := &http.Server{
-		Addr: cfg.HTTPAddr, Handler: handler,
-		ReadTimeout: cfg.ReadTimeout, ReadHeaderTimeout: cfg.ReadHeaderTimeout,
-		WriteTimeout: cfg.WriteTimeout, IdleTimeout: cfg.IdleTimeout,
+		Addr:              cfg.HTTPAddr,
+		Handler:           handler,
+		ReadTimeout:       cfg.ReadTimeout,
+		ReadHeaderTimeout: cfg.ReadHeaderTimeout,
+		WriteTimeout:      cfg.WriteTimeout,
+		IdleTimeout:       cfg.IdleTimeout,
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

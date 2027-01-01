@@ -35,12 +35,12 @@ func testPatient() mpi.Patient {
 	birthDate := "1992-04-17"
 	gender := "female"
 	return mpi.Patient{
-		ID: "8d6f2c5e-7f2d-4d18-8a6a-90f2e2e1c311",
-		Status: "active",
-		GivenName: "Amina",
-		MiddleName: &middle,
-		FamilyName: "Saleh",
-		BirthDate: &birthDate,
+		ID:                       "8d6f2c5e-7f2d-4d18-8a6a-90f2e2e1c311",
+		Status:                   "active",
+		GivenName:                "Amina",
+		MiddleName:               &middle,
+		FamilyName:               "Saleh",
+		BirthDate:                &birthDate,
 		AdministrativeGenderCode: &gender,
 	}
 }
@@ -50,14 +50,14 @@ func TestToPatientResourceMapsIdentityAndIssuerData(t *testing.T) {
 	start := "2024-01-01"
 	end := "2026-12-31"
 	resource := toPatientResource(testPatient(), []mpi.Identifier{{
-		ID: "00000000-0000-4000-8000-000000000002",
-		PatientID: "8d6f2c5e-7f2d-4d18-8a6a-90f2e2e1c311",
-		System: "urn:example:issuer",
-		Value: "A-001",
-		Use: "official",
+		ID:                      "00000000-0000-4000-8000-000000000002",
+		PatientID:               "8d6f2c5e-7f2d-4d18-8a6a-90f2e2e1c311",
+		System:                  "urn:example:issuer",
+		Value:                   "A-001",
+		Use:                     "official",
 		AssigningOrganizationID: &organizationID,
-		ValidFrom: &start,
-		ValidTo: &end,
+		ValidFrom:               &start,
+		ValidTo:                 &end,
 	}})
 	if resource.ResourceType != "Patient" || !resource.Active || resource.Gender != "female" {
 		t.Fatalf("resource core fields=%+v", resource)
